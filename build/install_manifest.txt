@@ -1,3 +1,0 @@
-/users/PAS1968/cmclennan/Documents/RUtil_source/RUtilRETCR_install/include/RUtil/RUtil.hh
-/users/PAS1968/cmclennan/Documents/RUtil_source/RUtilRETCR_install/lib/libRUtil_rdict.pcm
-/users/PAS1968/cmclennan/Documents/RUtil_source/RUtilRETCR_install/lib/libRUtil.so
