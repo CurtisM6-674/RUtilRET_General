@@ -6692,3 +6692,256 @@ void RUtil::curtis::writeGraphToTxt(TGraph2D* graph,string str){
   //cout << "Wrote RX" << RX << " and TX" << TX << endl;
   cout << "Wrote Graph:" << str<< endl; 
 }
+
+
+
+TCanvas* RUtil::curtis::plotTGraphAndSpectrogram(TGraph* gr, TString title){
+
+  auto c1 = new TCanvas("c1", "Specgrams", 1400, 900);
+  
+  c1->Divide(1,2);
+  c1->cd(1);
+  
+  gr->GetYaxis()->SetTitleOffset(0.6);
+  gr->GetXaxis()->SetTitleSize(0.06);   // title larger
+  gr->GetYaxis()->SetTitleSize(0.06);
+  gr->GetXaxis()->SetLabelSize(0.063);   // label smaller
+  gr->GetYaxis()->SetLabelSize(0.063);
+  vector<TGraph*> subgr_plot ={gr};
+  gr->SetLineColor(3);
+  gr->SetLineWidth(1);
+  gr->SetTitle(title);
+  double xmax = gr->GetX()[gr->GetN() - 1];
+  //leg->Draw();
+  gr->GetXaxis()->SetLimits(gr->GetX()[0], xmax);
+  gPad->SetLeftMargin(0.08);
+  gPad->SetRightMargin(0.03);
+  gPad->SetBottomMargin(0.13);
+  gr->Draw("AL");
+    
+  c1->cd(2);
+  
+  auto specgram_orig = RUtil::FFT::spectrogram(gr, 128, 92, 512, 1, 1, 0, 1);
+  specgram_orig->SetStats(0);
+  double zmin = specgram_orig->GetMinimum();
+  double zmax = specgram_orig->GetMaximum();
+  specgram_orig->SetMinimum(zmin);
+  specgram_orig->SetMaximum(zmax);
+    
+  //specgram_orig->GetXaxis()->SetLimits(gr->GetX()[0], xmax);
+  //RUtil::setCoolPalette(0.75);
+  gStyle->SetPalette(kViridis);
+  gPad->SetLeftMargin(0.08);
+  gPad->SetRightMargin(0.09);
+  gPad->SetBottomMargin(0.13);
+  
+  specgram_orig->GetYaxis()->SetTitleOffset(0.6);
+  specgram_orig->GetXaxis()->SetTitleSize(0.06);   // title larger
+  specgram_orig->GetYaxis()->SetTitleSize(0.06);
+  specgram_orig->GetXaxis()->SetLabelSize(0.063);   // label smaller
+  specgram_orig->GetYaxis()->SetLabelSize(0.063);
+  specgram_orig->Draw("COLZ");
+  return c1;
+  delete specgram_orig;
+  specgram_orig = NULL;
+
+}
+TCanvas* RUtil::curtis::plotBeforeAndAfterSpectrogram(TGraph* orig, TGraph* sub, TString title0){
+  auto c1 = new TCanvas("c1", "Specgrams", 1400, 1200);
+    c1->Divide(1,3);
+    c1->cd(1);
+    auto mg = new TMultiGraph();
+    mg->GetYaxis()->SetTitleOffset(0.6);
+    mg->GetXaxis()->SetTitleSize(0.06);   // title larger
+    mg->GetYaxis()->SetTitleSize(0.06);
+    mg->GetXaxis()->SetLabelSize(0.063);   // label smaller
+    mg->GetYaxis()->SetLabelSize(0.063);
+    
+    auto leg = new TLegend(0.75, 0.6, 0.95, 0.9);
+    //auto title0 = TString::Format("%s Event %i;Time[ns];Amplitude[V]",dataset.Data(), i);
+    leg->AddEntry(orig, "Original");
+    leg->AddEntry(sub, "Filtered");
+    orig->SetLineColor(3);
+    orig->SetLineWidth(1);
+    orig->SetTitle(title0);
+    sub->SetLineColor(4);
+    sub->SetLineWidth(2);
+    sub->SetTitle(title0);
+    double xmax = orig->GetX()[orig->GetN() - 1];
+    
+    mg->GetXaxis()->SetLimits(orig->GetX()[0], xmax);
+    //mg->SetMinimum(-0.1);
+    //mg->SetMaximum(0.1);
+
+    gPad->SetLeftMargin(0.08);
+    gPad->SetRightMargin(0.03);
+    gPad->SetBottomMargin(0.13);
+    mg->Add(orig);
+    mg->Add(sub);
+    mg->SetTitle(title0);
+    //mg->Draw("AL");
+    orig->Draw("AL");
+    sub->Draw("same");
+    //leg->Draw();
+    gPad->Update();
+    c1->Update();
+    c1->cd(2);
+    gStyle->SetPalette(kViridis);
+    auto specgram_orig = RUtil::FFT::spectrogram(orig, 256, 250, 512, 1, 1, 0, 1);
+    specgram_orig->SetStats(0);
+    double zmin = specgram_orig->GetMinimum();
+    double zmax = specgram_orig->GetMaximum();
+    specgram_orig->SetMinimum(zmin);
+    specgram_orig->SetMaximum(zmax);
+    
+    //specgram_orig->GetXaxis()->SetLimits(orig->GetX()[0], xmax);
+ 
+    
+    gPad->SetLeftMargin(0.08);
+    gPad->SetRightMargin(0.09);
+    gPad->SetBottomMargin(0.13);
+  
+    specgram_orig->GetYaxis()->SetTitleOffset(0.6);
+    specgram_orig->GetXaxis()->SetTitleSize(0.06);   // title larger
+    specgram_orig->GetYaxis()->SetTitleSize(0.06);
+    specgram_orig->GetXaxis()->SetLabelSize(0.063);   // label smaller
+    specgram_orig->GetYaxis()->SetLabelSize(0.063);
+    specgram_orig->SetTitle("Original");
+    specgram_orig->Draw("colz");
+    
+    //delete specgram_orig;
+    //specgram_orig = NULL;
+    c1->Update();
+    c1->cd(3);
+
+    auto specgram_sub = RUtil::FFT::spectrogram(sub, 256, 250, 512, 1, 1, 0, 1);
+    specgram_sub->SetStats(0);
+    //double zmin_sub = specgram_sub->GetMinimum();
+    //double zmax_sub = specgram_sub->GetMaximum();
+    specgram_sub->SetMinimum(zmin);
+    specgram_sub->SetMaximum(zmax);
+    
+    //specgram_sub->GetXaxis()->SetLimits(orig->GetX()[0], xmax);
+ 
+    
+    gPad->SetLeftMargin(0.08);
+    gPad->SetRightMargin(0.09);
+    gPad->SetBottomMargin(0.13);
+  
+    specgram_sub->GetYaxis()->SetTitleOffset(0.6);
+    specgram_sub->GetXaxis()->SetTitleSize(0.06);   // title larger
+    specgram_sub->GetYaxis()->SetTitleSize(0.06);
+    specgram_sub->GetXaxis()->SetLabelSize(0.063);   // label smaller
+    specgram_sub->GetYaxis()->SetLabelSize(0.063);
+    specgram_sub->SetTitle("Filtered");
+    specgram_sub->Draw("colz");
+    c1->Modified();
+    c1->Update();
+    return c1;
+}
+
+
+
+TGraph* RUtil::curtis::simpleSVDSubtract(vector<TGraph*> svd_mode, TGraph* sig){
+  int Nmode = svd_mode[0]->GetN();
+  int Nsig = sig->GetN();
+  double* y = sig->GetY();
+  double *time1 = svd_mode[0]->GetX();
+  double *time2 = sig->GetX();
+  double dt1 = time1[3]-time1[2];
+  double dt2 = time2[3]-time2[2];
+  vector<double> out;
+  if (Nmode != Nsig) cerr<< "Arrays are not the same length" << Nmode << " and " << Nsig << endl;
+  //if (dt1!=dt2) cerr << "Time Basis is not the same dt1: "<<dt1<< " dt2: " << dt2 << endl;
+  for(int k=0; k<sig->GetN();k++){
+    out.push_back(y[k]);
+  }
+  for(int idx =0; idx<svd_mode.size(); idx++){
+      double *x = svd_mode[idx]->GetY();
+      double ratio;
+      double num=0;
+      double denomx=0;
+      double denomy = 0;
+      for(int i=0; i<Nmode; i++){
+	num += out[i]*x[i];
+	denomx += x[i]*x[i];
+	denomy += out[i]*out[i];
+      }
+      //cout << "num: " << num << " denomx: " << denomx << " denomy: " << denomy << endl;
+      ratio = num/sqrt(denomx*denomx);
+      //cout << "The Ratio is " << ratio << endl;
+      for(int i = 0; i<Nmode; i++){
+	//cout <<"x: " << x[i] << " ratio: " << ratio << " Before: " << out[i];
+	out[i]=out[i] - x[i]*ratio;
+	//cout << " After: "<< out[i] << endl; 
+      }
+    }
+  auto outgr = new TGraph(sig->GetN(), &time2[0], &out[0]);
+  return outgr;
+
+}
+
+vector<TGraph*> RUtil::curtis::simpleSVDSubtract(vector<vector<TGraph*>> svd_mode, vector<TGraph*> sig){
+
+  vector<TGraph*> outgrs;
+
+  for(int idx=0; idx<sig.size(); idx++){
+    cout << "Sig size " << sig.size() << " svd mode num: " << svd_mode[idx].size() << endl;
+    auto gr = simpleSVDSubtract(svd_mode[idx], sig[idx]);
+    outgrs.push_back(gr);
+
+  }
+  return outgrs;
+}
+
+vector<TGraph*> RUtil::curtis::trimForRecord(vector<TGraph*> ingr, UInt_t holdoff){
+
+  vector<TGraph*> outgrs;
+
+  for(int idx=0; idx<ingr.size(); idx++){
+    auto gr = RUtil::retcr::trimForRecord(ingr[idx], holdoff, idx);
+    outgrs.push_back(gr);
+
+  }
+  return outgrs;
+}
+
+TDecompSVD RUtil::curtis::buildBasis_part1(TMatrixD m, int num){
+  auto rows=m.GetNrows();
+  auto cols=m.GetNcols();
+  //cout<<rows<<" "<<cols<<endl;
+  num=num>cols?cols:num;
+  auto M=TMatrixD(num, cols);
+
+  auto mm=rows>=cols?m:m.T();
+  //  cout<<mm.GetNrows()<<" "<<mm.GetNcols()<<endl;
+  auto svd=TDecompSVD(mm);
+  
+  return svd;
+}
+
+TMatrixD RUtil::curtis::buildBasis_part2(TDecompSVD svd, TMatrixD m, int num){
+  auto rows=m.GetNrows();
+  auto cols=m.GetNcols();
+  //cout<<rows<<" "<<cols<<endl;
+  num=num>cols?cols:num;
+  auto M=TMatrixD(num, cols);
+
+  auto mm=rows>=cols?m:m.T();
+  rows=M.GetNrows();
+  cols=M.GetNcols();
+  //cout<<rows<<" "<<cols<<endl;
+  for(int i=0;i<rows;i++){
+    auto recon=RUtil::SVD::reconstructSingle(svd,i).T();
+    //cout<<recon.GetNrows()<<" "<<recon.GetNcols()<<endl;
+    auto avg=RUtil::SVD::avgVector(recon);
+    //cout<<avg.GetNrows()<<endl;//" "<<avg.GetNcols()<<endl;
+    auto vec=RUtil::SVD::normalize(avg);
+    //auto vec=avg;
+    //cout<<vec.GetNrows()<<endl;
+    for(int j=0;j<cols;j++){
+      M[i][j]=vec[j];
+    }
+  }
+  return rows>cols?M.T():M;
+}

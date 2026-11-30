@@ -71,6 +71,9 @@ charge: nC
 #include <utility>
 #include <complex>
 #include <filesystem>
+#include <TMultiGraph.h>
+#include <TLegend.h>
+
 
 //#include "RUtilGraph.hh"
 
@@ -937,8 +940,23 @@ double findPlaneIntersectionTime(const Vec3& point, const Vec3& planePos0, const
     TGraph* averageTGraphs(vector<TGraph*> graphs);
     TGraph2D* averageTGraphs2D(vector<TGraph2D*> graphs);
     vector<TGraph*> averageVecTGraphs(vector<vector<TGraph*>> graphs);
+    //Write a graph to a text file
     void writeGraphToTxt(TGraph* graph,TString str);
     void writeGraphToTxt(TGraph2D* graph,string str);
+    //Plots a graph and its spectrogram
+    TCanvas* plotTGraphAndSpectrogram(TGraph* gr, TString title);
+    //Plots a graph before and after with spectrograms of both
+    TCanvas* plotBeforeAndAfterSpectrogram(TGraph* orig, TGraph* sub, TString title0);
+    //Subtracts CW noise from a single gr
+    TGraph* simpleSVDSubtract(vector<TGraph*> svd_mode, TGraph* sig);
+    //Subtracts CW noise from all channels (if organized right)
+    vector<TGraph*> simpleSVDSubtract(vector<vector<TGraph*>> svd_mode, vector<TGraph*> sig);
+    //Trims all grs to record length
+    vector<TGraph*> trimForRecord(vector<TGraph*> ingr, UInt_t holdoff);
+    //Splits the buildBasis into two parts so you can grab the singular values
+    TDecompSVD buildBasis_part1(TMatrixD m, int num);
+    TMatrixD buildBasis_part2(TDecompSVD svd, TMatrixD m, int num);
+    
     //End of Curtis Namespace
   }
 
