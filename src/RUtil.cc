@@ -5,6 +5,7 @@ released under the GNU General Public License version 3
 
 #include "RUtil.hh"
 
+typedef Int_t ArrayType[16384];
 static int fN=1;
 static int fNSpec=1.;
 static int fNi=1;
@@ -6448,3 +6449,246 @@ void RUtil::retcr::dtToPoint(TVector3 intPoint, double indRef, double dtArr[5], 
 }
 
 
+/* ##########################################################
+   ############# Start of Curtis's functions ################
+   ########################################################*/
+
+
+vector<TGraph*> RUtil::curtis::getGraphs(ArrayType dat_0, ArrayType dat_1, ArrayType dat_3, Double_t fs){
+  Short_t dat_vec[4][16384];
+  double Vpp = 1.7/2;
+  double bit_res = std::pow(2,15);
+  for (int i = 0; i <16384; i++){
+    dat_vec[0][i] = dat_0[i];
+    dat_vec[1][i] =dat_1[i];
+    dat_vec[3][i] = dat_3[i];
+  }
+  vector<TGraph*> graphs;
+  for(int j = 0; j<4; j++){ 
+    Double_t dat_d[16384];
+    Double_t t_d[16384];
+    
+    Double_t dt=1./fs;
+    //cout << utc_sec <<" " << utc_nsec <<endl;
+    for(int i=0;i<16384;i++){
+      dat_d[i]=(Double_t)dat_vec[j][i]/bit_res*Vpp/1258.93;
+      t_d[i]=(Double_t)i*dt;
+    }
+    auto gr=new TGraph(16384, t_d, dat_d);
+    gr->SetLineWidth(2);
+    gr->SetTitle("Antenna " +TString::Itoa(j, 10));
+    int color = 3 +j;
+    gr->SetLineColor(color);
+    graphs.push_back(gr);
+  }
+  return graphs;
+}
+vector<TGraph*> RUtil::curtis::getGraphsRoll(Double_t t_d[16384], Double_t allDat[5][16384], Double_t trigger_point_ns, Double_t read_point_ns, Double_t fs){
+  vector<TGraph*> graphs;
+  double Vpp = 1./2;
+  double bit_res = std::pow(2,15);
+  for(int ant =0; ant<5; ant++){
+    Double_t dat_d[16384];
+    for(int i=0;i<16384;i++){
+      dat_d[i]=(Double_t)allDat[ant][i]/bit_res*Vpp/1258.93;
+    }
+    
+    auto gr = new TGraph(16384, t_d, dat_d);
+    auto grRoll = RUtil::roll(gr, read_point_ns*fs-16384);
+    grRoll->SetLineWidth(2);
+    grRoll->SetTitle("Antenna " +TString::Itoa(ant, 10));
+    int color = 3 +ant;
+    grRoll->SetLineColor(color);
+    
+    graphs.push_back(grRoll);
+    delete gr;
+    gr = NULL;
+  }
+  return graphs;
+}
+
+TGraph* RUtil::curtis::Convert2Mag_dB(TGraph2D* g2d){
+  int n = g2d->GetN();
+  TGraph* g = new TGraph(n);
+  
+  for(int i = 0; i<n; i++){
+    double x,y,z,mag;
+    g2d->GetPoint(i,x,y,z);
+    double mag_db;
+    mag = std::sqrt(y*y+z*z);
+    mag_db = 20*std::log10(mag+1e-12);
+    g->SetPoint(i, x, mag_db);
+  }
+  return g;
+}
+
+
+
+TGraph2D* RUtil::curtis::subtractTGraph2D(TGraph2D* gr1 ,TGraph2D* gr2){
+  //Requires them to be the same size
+  int N = gr1->GetN();
+  int N2 = gr2->GetN();
+  if (N!= N2) cout << "Warning Not the same length" << endl;
+  auto outgr = new TGraph2D();
+  //cout << "Made it here Len " << N << " adn "  << N2 <<endl;
+  
+  for(int i=0; i<N; i++){
+    double xi1, yi1, zi1, xi2, yi2, zi2, yi3, zi3;
+    gr1->GetPoint(i, xi1, yi1, zi1);
+    gr2->GetPoint(i, xi2, yi2, zi2);
+    double denom = yi2*yi2+zi2*zi2;
+    double noise_floor = 1e-50;
+      yi3 = (yi1*yi2+zi1*zi2)/(denom+noise_floor);
+    zi3 = (zi1*yi2-zi2*yi1)/(denom+noise_floor);
+    if(i%100 == 0 and false){
+      printf("x1 %f y1 %f z1 %f x2 %f y2 %f z2 %f y3 %f z3 %f \n", xi1, yi1, zi1, xi2, yi2, zi2, yi3, zi3);
+    }
+    outgr->SetPoint(i, xi1, yi3, zi3);
+  }
+  
+  return outgr;
+}
+
+TGraph2D* RUtil::curtis::addTGraph2D(TGraph2D* gr1, TGraph2D* gr2){
+  int N = gr1->GetN();
+  int N2 = gr2->GetN();
+  if (N!= N2) cout << "Warning Not the same length" << endl;
+  auto outgr = new TGraph2D();
+  
+  for(int i=0; i<N; i++){
+    double xi1, yi1, zi1, xi2, yi2, zi2, yi3, zi3;
+    gr1->GetPoint(i, xi1, yi1, zi1);
+    gr2->GetPoint(i, xi2, yi2, zi2);
+    double denom = yi2*yi2+zi2*zi2;
+    yi3 = yi1*yi2-zi1*zi2;
+    zi3 = yi1*zi2+zi1*yi2;
+    
+    outgr->SetPoint(i, xi1, yi3, zi3);
+  }
+  
+  return outgr;
+
+}
+
+TGraph* RUtil::curtis::averageTGraphs(vector<TGraph*> graphs){
+  vector<TGraph*> avgTGraph;
+  int N = graphs[0]->GetN();
+  int graph_size = graphs.size();
+  //cout << "Graph size " << N << endl;
+  vector<double> x(N), yAvg(N,0);
+  graphs[0]->GetPoint(0, x[0], yAvg[0]);
+  for(int i = 1; i<N; i++){
+    graphs[0]->GetPoint(i, x[i], yAvg[i]);
+  }
+  for (size_t gIdx = 1; gIdx <graph_size; gIdx++){
+    TGraph* g = graphs[gIdx];
+    for(int i=0;i<N; i++){
+      double xi, yi;
+      g->GetPoint(i, xi, yi);
+      if (gIdx==1){
+	x[i] = xi;
+      }
+      yAvg[i] += yi;
+    }
+  }
+  for(auto& y:yAvg){
+    y/=graphs.size();
+  }
+  auto outgr = new TGraph(N, x.data(), yAvg.data());
+  outgr->SetLineWidth(2);
+  //cout << "Max i = " << max_i << endl;
+  return outgr;
+}
+
+
+TGraph2D* RUtil::curtis::averageTGraphs2D(vector<TGraph2D*> graphs){
+  int N = graphs[0]->GetN();
+  int graph_size = graphs.size();
+  //cout << "Graph size " << N << endl;
+  vector<double> x(N), yAvg(N,0), zAvg(N,0);
+  graphs[0]->GetPoint(0, x[0], yAvg[0], zAvg[0]);
+  for(int i = 1; i<N; i++){
+    graphs[0]->GetPoint(i, x[i], yAvg[i], zAvg[0]);
+  }
+  for (size_t gIdx = 1; gIdx <graph_size; gIdx++){
+    TGraph2D* g = graphs[gIdx];
+    for(int i=0;i<N; i++){
+      double xi, yi, zi;
+      g->GetPoint(i, xi, yi, zi);
+      if (gIdx==1){
+	x[i] = xi;
+      }
+      yAvg[i] += yi;
+      zAvg[i] += zi;
+    }
+  }
+  for(auto& y:yAvg){
+    y/=graphs.size();
+  }
+  for(auto& z:zAvg){
+    z/=graphs.size();
+  }
+ 
+  auto outgr = new TGraph2D(Form("avgGraph_%u", gRandom->Integer(1e9)),
+                          "averaged graph",
+                          N, x.data(), yAvg.data(), zAvg.data());
+
+  //auto outgr = new TGraph2D(N, x.data(), yAvg.data(), zAvg.data());
+  outgr->SetLineWidth(2);
+  //cout << "Max i = " << max_i << endl;
+  return outgr;
+}
+
+
+vector<TGraph*> RUtil::curtis::averageVecTGraphs(vector<vector<TGraph*>> graphs){
+  vector<TGraph*> avg_gr;
+  for(int i =0; i<3; i++){
+    vector<TGraph*> single_array;
+    for(int k =0; k<graphs.size(); k++){
+      single_array.push_back(graphs[k][i]);
+    }
+    auto avg_sing = averageTGraphs(single_array);
+    avg_gr.push_back(avg_sing);
+  }
+  return avg_gr;
+}
+
+
+void RUtil::curtis::writeGraphToTxt(TGraph* graph,TString str){
+  // if (graph.empty()) cerr<<"Graph is empty" <<endl;
+  ofstream outputFile;
+  //cout << "Start" << endl;
+  //outputFile.open("Average_RX"+TString::Itoa(RX, 10)+"_TX"+TString::Itoa(TX,10)+".txt");
+  outputFile.open(str);
+  outputFile<<"Time" << " " << "Ampl" << endl;
+  outputFile << std::fixed << std::setprecision(15);
+  int N = graph->GetN();
+  for(int i=0;i<N;i++){
+    double xi, yi;
+    graph->GetPoint(i,xi,yi);
+    outputFile<< xi << " " << yi << endl;
+    //cout << xi << " " << yi << endl;
+  }
+  outputFile.close();
+  //cout << "Wrote RX" << RX << " and TX" << TX << endl;
+  cout << "Wrote Graph:" << str<< endl;
+}
+void RUtil::curtis::writeGraphToTxt(TGraph2D* graph,string str){
+  //if (graphempty()) cerr<<"Graph is empty" <<endl;
+  ofstream outputFile;
+  cout << "Start" << endl;
+  //outputFile.open("Average_RX"+TString::Itoa(RX, 10)+"_TX"+TString::Itoa(TX,10)+".txt");
+  outputFile.open(str);
+  outputFile<<"Time" << " " << "Real"  << " "  << "Imag"<< endl;
+  outputFile << std::fixed << std::setprecision(15);
+  int N = graph->GetN();
+  for(int i=0;i<N;i++){
+    double xi, yi, zi;
+    graph->GetPoint(i,xi,yi, zi);
+    outputFile<< xi << " " << yi <<" " << zi << endl;
+    //cout << xi << " " << yi << endl;
+  }
+  outputFile.close();
+  //cout << "Wrote RX" << RX << " and TX" << TX << endl;
+  cout << "Wrote Graph:" << str<< endl;
+}

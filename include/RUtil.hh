@@ -77,7 +77,7 @@ charge: nC
 
 
 using namespace std;
-
+typedef Int_t ArrayType[16384];
 
 
 
@@ -926,6 +926,20 @@ double findPlaneIntersectionTime(const Vec3& point, const Vec3& planePos0, const
 
 
 
+  }
+
+  namespace curtis{
+    vector<TGraph*> getGraphs(ArrayType dat_0, ArrayType dat_1, ArrayType dat_3, Double_t fs);
+    vector<TGraph*> getGraphsRoll(Double_t t_d[16384], Double_t allDat[5][16384], Double_t trigger_point_ns, Double_t read_point_ns, Double_t fs);
+    TGraph* Convert2Mag_dB(TGraph2D* g2d);
+    TGraph2D* subtractTGraph2D(TGraph2D* gr1 ,TGraph2D* gr2);
+    TGraph2D* addTGraph2D(TGraph2D* gr1, TGraph2D* gr2);
+    TGraph* averageTGraphs(vector<TGraph*> graphs);
+    TGraph2D* averageTGraphs2D(vector<TGraph2D*> graphs);
+    vector<TGraph*> averageVecTGraphs(vector<vector<TGraph*>> graphs);
+    void writeGraphToTxt(TGraph* graph,TString str);
+    void writeGraphToTxt(TGraph2D* graph,string str);
+    //End of Curtis Namespace
   }
 
 }

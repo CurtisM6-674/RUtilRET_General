@@ -1,0 +1,3 @@
+/home/curtis/Documents/Research/RUtilRET_General/include/RUtil/RUtil.hh
+/home/curtis/Documents/Research/RUtilRET_General/lib/libRUtil_rdict.pcm
+/home/curtis/Documents/Research/RUtilRET_General/lib/libRUtil.so

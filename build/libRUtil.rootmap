@@ -1,0 +1,12 @@
+{ decls }
+namespace std {  }
+
+[ libRUtil.so ]
+# List of selected classes
+class vector<TGraph*>
+class vector<TH2D*>
+class vector<double>
+class vector<std::vector<TGraph*> >
+class vector<vector<TGraph*> >
+# List of selected namespaces
+namespace RUtil
