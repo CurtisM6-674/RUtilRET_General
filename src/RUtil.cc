@@ -6690,5 +6690,5 @@ void RUtil::curtis::writeGraphToTxt(TGraph2D* graph,string str){
   }
   outputFile.close();
   //cout << "Wrote RX" << RX << " and TX" << TX << endl;
-  cout << "Wrote Graph:" << str<< endl;
+  cout << "Wrote Graph:" << str<< endl; 
 }
