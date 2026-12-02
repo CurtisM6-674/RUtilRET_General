@@ -4,7 +4,6 @@ released under the GNU General Public License version 3
 */
 
 #include "RUtil.hh"
-
 static int fN=1;
 static int fNSpec=1.;
 static int fNi=1;
@@ -4928,13 +4927,14 @@ void RUtil::retcr::removeCWInPlace(double x[], double y[], int N, double freq){
   RUtil::add(y_temp0,N, y_normalized, sine_scaled, -1);
   RUtil::add(y_temp1,N, y_temp0, cosine_scaled, -1);
   RUtil::scale(result,N, y_temp1, norm_of_y);
-  auto ind=RUtil::makeIndices(N,dt);
+  //auto ind=RUtil::makeIndices(N,dt);
+    
     
     for(int i =0;i<N;i++){
         y[i] = result[i];
         //yy.push_back(result[i]);
     }
-    
+    //delete ind;
 }
 
 void RUtil::retcr::getStationsInTrigger(unsigned int n, UInt_t stationsInTrigger[6], UInt_t panelsInTrigger[10]){
@@ -4962,7 +4962,7 @@ void RUtil::retcr::getStationsInTrigger(unsigned int n, UInt_t stationsInTrigger
 }
 
 
-void RUtil::retcr::makeFixedArrays(double l0_dt[12], Int_t panel_medium_gain[12], double l0Fix[10], int chargeFix[10]){
+void RUtil::retcr::makeFixedArrays(double l0_dt[12], Int_t panel_medium_gain[12], double l0Fix[10], int chargeFix[10],UInt_t panelsInTrigger[10]){
     double l0Remove44[10];
     int chargeRemove44[10];
     int ind = 0;
@@ -4975,10 +4975,17 @@ void RUtil::retcr::makeFixedArrays(double l0_dt[12], Int_t panel_medium_gain[12]
     }
     
 
-    int correctInd[10] = {0,1,3,2,4,5,7,6,9,8};
+    //int correctInd[10] = {0,1,3,2,4,5,7,6,9,8};
     for(int i =0;i<10;i++){
-        l0Fix[correctInd[i]] = l0Remove44[i];
-        chargeFix[correctInd[i]] = chargeRemove44[i];
+        if( panelsInTrigger[i] ==0){
+            l0Fix[i] = -1000;
+            chargeFix[i] = 0;//chargeRemove44[i];
+            continue;
+        }
+        //l0Fix[correctInd[i]] = l0Remove44[i];
+        //chargeFix[correctInd[i]] = chargeRemove44[i];
+        l0Fix[i] = l0Remove44[i];
+        chargeFix[i] = chargeRemove44[i];
     }
 }
 
@@ -5431,11 +5438,24 @@ TGraph* RUtil::retcr::butterworth(TGraph *ingr, double freqMin, double freqMax, 
 
 
 
-vector<TGraph*> RUtil::retcr::makeGraphs(Double_t t_d[16384],Double_t allDat[5][16384], Double_t trigger_point_ns, Double_t read_point_ns, Double_t fs){
+vector<TGraph*> RUtil::retcr::makeGraphs(Double_t t_d[16384],Double_t allDat[5][16384], Double_t trigger_point_ns, Double_t read_point_ns, Double_t fs,double gainVal, UInt_t voltFlag){
     vector<TGraph*> graphs;
+    double Vpp = 1./2; //changed from 1.7/2 3107 after chat with steven
+    double bit_res = std::pow(2,15);
     
     for(int ant =0;ant<5;ant++){
-        auto gr=new TGraph(16384, t_d, allDat[ant]);
+        //auto gr=new TGraph(16384, t_d, allDat[ant]);
+        TGraph *gr = new TGraph();
+        if( voltFlag){
+            for(int i =0;i<16384;i++){
+                gr->SetPoint(gr->GetN(), t_d[i], allDat[ant][i]/bit_res*Vpp/(gainVal));
+            }
+        }
+        if(!voltFlag){
+            for(int i =0;i<16384;i++){
+                gr->SetPoint(gr->GetN(), t_d[i], allDat[ant][i]);
+            }
+        }
         auto grRoll = RUtil::roll(gr,read_point_ns*fs - 16384 );
 
         graphs.push_back(grRoll);
@@ -5455,6 +5475,7 @@ TGraph* RUtil::retcr::crossCorrelateWindowed(TGraph * gr1, TGraph * gr2, TGraph 
   double *window = grWindow->GetY();
   int yn=gr1->GetN();
   int xn=gr2->GetN();
+    
 
   int lengthx=xn;
   int lengthy=yn;
@@ -5471,36 +5492,46 @@ TGraph* RUtil::retcr::crossCorrelateWindowed(TGraph * gr1, TGraph * gr2, TGraph 
   t_high=t_high>=time[xn-1]?time[xn-1]:t_high;
   t_low=t_low<0.?0.:t_low;
 
-  int max_delay_index=(1./timescale)*max_delay;
+  int max_delay_index=(1./timescale)*max_delay/2;
   double mx=0;
   double my=0;
 
 
+    //cout<< length<<endl;
   int n=0;
   double t=-max_delay;
+    //cout<< grWindow->GetN()<<","<<yn<<","<<xn<<","<<max_delay_index<<endl;
   for(int n=-max_delay_index;n<max_delay_index;n++){
     //if(time[d]>=-max_delay&&time[d]<=max_delay){
       num=0.;
       xdenom=0.;
       ydenom=0.;
       for(int i=0;i<length;i++){
-	if((i+n)>0 && (i+n)<length && time[i]>=t_low && time[i]<=t_high){
+	if((i-n)>0. && (i+n)>0. && (i+n)<length && (i-n)<length && time[i]>=t_low && time[i]<=t_high){
 	  
 	  num+=(x[i-n]-mx)*(y[i+n]-my)*window[i];
 	  xdenom+=pow(x[i-n]-mx, 2)*window[i];
 	  ydenom+=pow(y[i+n]-my, 2)*window[i];
-	  
+
 	}
       }
+
+      //if( xdenom!=xdenom){cout<<"nan"<<endl;}
       out.push_back(num/sqrt(xdenom*ydenom));
-      outx.push_back((double)n *timescale);
+      outx.push_back(2*(double)n *timescale);
       //outx.push_back(time[(length/2)-n]);
       //    n++;    
     }
 
 
-  
-  TGraph *outt = new TGraph(outx.size(), &outx[0], &out[0]);
+  TGraph *outG = new TGraph(outx.size(), &outx[0], &out[0]);
+    TGraph *outt = new TGraph();
+    for(int i =0;i<outG->GetN();i++){
+        if(outG->GetX()[i] >= -max_delay && outG->GetX()[i] <= max_delay){
+            outt->SetPoint(outt->GetN(), outG->GetX()[i], outG->GetY()[i]);
+        }
+    }
+    delete outG;
     outt->GetXaxis()->SetRangeUser(-max_delay, max_delay);
     outt->GetXaxis()->SetTitle("offset (ns)");
     outt->GetYaxis()->SetTitle("CC coefficient");
@@ -5558,28 +5589,15 @@ TGraph *RUtil::retcr::removeFreqsNew(TGraph *ingr,double tx_freq, double TxOn){
     int N = ingr->GetN();
     auto xx = ingr->GetX();
     auto yy = ingr->GetY();
-    double freqsToKnock[2] = {tx_freq, 0.36864};
-
+    //double freqsToKnock[2] = {tx_freq, 0.36864};
+    
     if(TxOn!=0){
-        for(int i =0;i<2;i++){
-            for(int j =1;j<4;j++){
-                RUtil::retcr::removeCWInPlace(xx,yy,N,freqsToKnock[i]*j);
-            }
-        }
-        TGraph *outgr = new TGraph(N, xx, yy);
-        return outgr;
-    }
-    if(TxOn ==0){
-
         for(int j =1;j<4;j++){
-           RUtil::retcr::removeCWInPlace(xx,yy,N,freqsToKnock[1]*j);
+            RUtil::retcr::removeCWInPlace(xx,yy,N,tx_freq*j);
         }
-
-        TGraph *outgr = new TGraph(N, xx, yy);
-        return outgr;
     }
-
-    TGraph *outgr = new TGraph();
+    
+    TGraph *outgr = new TGraph(N, xx, yy);
     return outgr;
     
 }
@@ -5746,8 +5764,8 @@ double RUtil::retcr::planeIntersectionTime(TVector3 checkPoint, TVector3 firstPa
 }
 
 void RUtil::retcr::getCoreSignalToRx(TVector3 checkPoint, TVector3 firstPanelPos , double theta, double phi, double coreSignalToRx[5], double firstPanelTime){
-
-    auto coreImpactTime = RUtil::retcr::planeIntersectionTime( checkPoint, firstPanelPos, theta, phi, firstPanelTime);
+    auto coreDistInIce = 5./TMath::Cos(RUtil::deg2Rad(theta));
+    auto coreImpactTime = RUtil::retcr::planeIntersectionTime( checkPoint, firstPanelPos, theta, phi, firstPanelTime)+(coreDistInIce/RUtil::c_light);
     //cout<< coreImpactTime<<endl;
     
     int rxCableLengths[5] = {50,50,86,50,30};
@@ -6406,8 +6424,13 @@ void RUtil::retcr::getPanelEmissionTimes( double l0Fix[10] , double indRef, int 
     }    
 }
 
-void RUtil::retcr::dtToPoint(TVector3 intPoint, double indRef, double dtArr[5], int pairs[10][2]){
+void RUtil::retcr::dtToPoint(TVector3 intPoint, double indRef, double dtArr[10], int pairs[10][2]){
     double rxPos[5][3] =  { {26.71	,14.841,-10},{-0.138, -30.367,-10},{-46.594,11.166,-10},{-26.329,15.103,-10},{1.205,14.561,-1}};
+
+        //double rxPos[5][3] =  { {26.71	,14.841,-10},{-0.135229,-29.757143,-10},{-46.594,11.166,-10},{-26.819977,15.384637,-10},{1.205,14.561,-1}};//adjusted to max coherent sum on tx 
+
+    //double rxPos[5][3] =  { {26.71	,14.841,-10},{-0.465229,-29.7071,-10},{-46.594,11.166,-10},{-26.51,15.8046,-10},{1.205,14.561,-1}};//adjusted to max coherent sum on tx ray tracing
+
 
     int rxCableLengths[5] = {50,50,86,50,30};
     //int rxCableLengths[5] = {50,50,70,50,30};
@@ -6445,6 +6468,293 @@ void RUtil::retcr::dtToPoint(TVector3 intPoint, double indRef, double dtArr[5], 
         }
     }
     
+}
+
+TGraph *RUtil::retcr::scrapeSpectrogramBins(TH2D * s, double freqLow, double freqHigh){
+    TGraph *g = new TGraph();
+    for(int xx =0;xx< s->GetNbinsX();xx++){
+        double ySum = 0;
+        for(int yy=0;yy< s->GetNbinsY();yy++){
+            double bc = s->GetYaxis()->GetBinCenter(yy);
+            if( bc >= freqLow && bc <=freqHigh){
+                ySum+=s->GetBinContent(xx,yy);
+            }
+            
+        }
+        g->SetPoint(g->GetN(), s->GetXaxis()->GetBinCenter(xx), ySum);
+    }
+    return g;
+}
+
+TGraph *RUtil::retcr::makeScrapeSum(vector<TGraph*> fullWf, int normFlag = 1){
+    if(normFlag){
+        auto normed = RUtil::normalize(fullWf[0]);
+        auto s = RUtil::FFT::spectrogram( normed,256,256-8,256,0,0,0.25,.4);
+        auto g = scrapeSpectrogramBins( s, .3,.36);
+    
+        TGraph *sumG = new TGraph();
+        sumG->SetTitle("sum");
+        for(int i =0;i<g->GetN();i++){
+            sumG->SetPoint(i, g->GetX()[i], 0);
+        }
+        delete s;
+        delete normed;
+        delete g;
+        for(int i =0;i<5;i++){
+            if( i==2 || i==4){continue;}
+            auto normed = RUtil::normalize(fullWf[i]);
+            auto s = RUtil::FFT::spectrogram( normed,256,256-8,256,0,0,0.25,.4);
+            auto g = scrapeSpectrogramBins( s, .3,.36);
+    
+            for(int j = 0;j< g->GetN();j++){
+                if( i==2 || i==4){continue;}
+                sumG->SetPointY(j,sumG->GetY()[j]+g->GetY()[j]);
+            }
+            delete s;
+            delete normed;
+            delete g;
+    
+        }
+        return sumG;
+    }
+
+    auto normed = RUtil::normalize(fullWf[0]);
+    auto s = RUtil::FFT::spectrogram(fullWf[0],256,256-8,256,0,0,0.25,.4);
+    auto g = scrapeSpectrogramBins( s, .3,.36);
+
+    TGraph *sumG = new TGraph();
+    sumG->SetTitle("sum");
+    for(int i =0;i<g->GetN();i++){
+        sumG->SetPoint(i, g->GetX()[i], 0);
+    }
+    delete s;
+    delete normed;
+    delete g;
+    for(int i =0;i<5;i++){
+        if( i==2 || i==4){continue;}
+        auto normed = RUtil::normalize(fullWf[i]);
+        auto s = RUtil::FFT::spectrogram( fullWf[0],256,256-8,256,0,0,0.25,.4);
+        auto g = scrapeSpectrogramBins( s, .3,.36);
+
+        for(int j = 0;j< g->GetN();j++){
+            if( i==2 || i==4){continue;}
+            sumG->SetPointY(j,sumG->GetY()[j]+g->GetY()[j]);
+        }
+        delete s;
+        delete normed;
+        delete g;
+
+    }
+    return sumG;
+    
+}
+
+TGraph * RUtil::retcr::makeTemplate(TGraph *sumG){
+    auto dt = sumG->GetX()[10] - sumG->GetX()[9];
+    auto ones = RUtil::ones(0,sumG->GetX()[sumG->GetN()-1],sumG->GetN());
+    auto windowed = RUtil::applyWindow(ones,  50,250,3);
+    TGraph *gAdd = (TGraph*)windowed->Clone();
+    for(int i =1;i<4;i++){
+        auto pr = RUtil::roll(windowed, -1660*(1./dt)*i);
+        gAdd = RUtil::add( gAdd, pr);
+        delete pr;
+    }
+    
+    auto shifted = RUtil::shiftY(gAdd,0);
+    shifted->SetLineColor(kRed);
+    delete gAdd;
+    delete ones;
+    return shifted;
+}
+
+TGraph * RUtil::retcr::makeCohSumNoOverlapCond(TVector3 intPoint,vector<vector<double>> xx,vector<vector<double>> yy, int includeCh2 = 0, int powerFlag = 1){
+    double dtArr[10];
+    int pairs[10][2];
+    RUtil::retcr::dtToPoint(intPoint, 1.4, dtArr,pairs);
+    auto dt = xx[0][10] - xx[0][9];
+    vector<int> startIndices;
+    startIndices.push_back(0);
+    for(int i =1;i<4;i++){
+        if( i==2 && includeCh2 ==0){
+            startIndices.push_back(0.0);
+            continue;
+        }
+        auto startIndex = -1*int(dtArr[i-1]/dt);
+        startIndices.push_back(startIndex);
+        //cout<< startIndex<<endl;
+    }
+    
+    int maxStart = *std::max_element( begin(startIndices), end(startIndices));
+    int minStart = *std::min_element( begin(startIndices), end(startIndices));
+
+    const int N = xx[0].size() + minStart ;
+
+    int jInd = 0;
+
+    TGraph *outg = new TGraph();
+    
+    for(int j =0;j<xx[0].size();j++){
+
+        auto sumVal = 0.;
+        int skipFlag = 0;
+        for(int i =0;i<4;i++){
+            if( i==2 && includeCh2 ==0){continue;}
+            //if( startIndices[i]+j < maxStart){skipFlag++;continue;}
+            //if( startIndices[i]+j >= xx[0].size() + minStart){skipFlag++;continue;}
+            if( startIndices[i]+j <= 0){skipFlag++;continue;}
+            if( startIndices[i]+j >= xx[0].size()){skipFlag++;continue;}
+            sumVal+=(yy[i][startIndices[i]+j]) ;
+            //if( yy[i][startIndices[i]+j] != yy[i][startIndices[i]+j]){cout<<i<<","<<startIndices[i]+j<<endl;}
+        }
+        //if( skipFlag ==2){continue;}
+        //if( skipFlag !=0){continue;}
+        //if(sumVal != sumVal){cout<<"nan ,"<<j<<endl;}
+        if(!powerFlag){outg->SetPoint(outg->GetN(), (j)*dt, sumVal);}
+        if(powerFlag){outg->SetPoint(outg->GetN(), (j)*dt, pow(sumVal,2)/50.);}
+
+        jInd++;
+
+    }
+
+    return outg;    
+}
+
+vector<TGraph*> RUtil::retcr::makeSpectraPlots(Double_t avgFreqsT1[5][8902]){
+    vector<TGraph*> outg;
+    double df = 0.00018000000; // df for the PSD
+    for(int i =0;i<5;i++){
+        TGraph *h = new TGraph();
+        for(int j=1;j<8902;j++){
+            //if(j*df > .6){break;}
+            h->SetPoint(j, j*df, avgFreqsT1[i][j]);
+        }
+        outg.push_back(h);
+    }
+    return outg;
+}
+TGraph * RUtil::retcr::removeFreqsNew(TGraph *ingr,vector<double> freqs){
+    //TGraph outG = new TGraph();
+    int N = ingr->GetN();
+    auto xx = ingr->GetX();
+    auto yy = ingr->GetY();
+    
+
+    for(int i =0;i<freqs.size();i++){
+        if( abs(freqs[i] - 0.182160) < .002){continue;}
+        RUtil::retcr::removeCWInPlace(xx,yy,N,freqs[i]);
+    
+    }
+    TGraph *outgr = new TGraph(N, xx, yy);
+    return outgr;   
+}
+
+vector<vector<double>> RUtil::retcr::fillKnockFreqVector(vector<TGraph*> pps, double nTimesMean){
+    vector<vector<double>> knockFreqs;
+    for(int ant =0;ant<5;ant++){
+        vector<double> knockAnt;
+        for(int i =0;i<pps[ant]->GetN();i++){
+            if( pps[ant]->GetX()[i] > .5){break;}
+            if(i<30){continue;}   
+            if(pps[ant]->GetY()[i] > RUtil::mean(pps[ant],pps[ant]->GetX()[i-15], pps[ant]->GetX()[i+15])*nTimesMean ){
+                //cout<< pps[ant]->GetX()[i]<<",";
+                //hh->SetPoint(hh->GetN(), pps[ant]->GetX()[i], pps[ant]->GetY()[i]);
+                knockAnt.push_back(pps[ant]->GetX()[i]);
+            }
+        }
+        delete pps[ant];
+        pps[ant] = NULL;
+        knockFreqs.push_back(knockAnt);
+    }
+    return knockFreqs;
+}
+
+TGraph * RUtil::retcr::generateEventWaveform(TGraph *inG, double power, double tx_freq, vector<double> knockFreqs,UInt_t holdoff, int ant,double butterworthSettings[3]){
+    auto gCopy = (TGraph*)inG->Clone();
+    auto gRmTx = RUtil::retcr::removeFreqsNew(gCopy, tx_freq, power);
+    auto gRmCW = RUtil::retcr::removeFreqsNew(gRmTx, knockFreqs);
+    auto trimmed = RUtil::retcr::trimForRecord(gRmCW, holdoff, ant);
+    auto filtered = RUtil::retcr::butterworthBandPass(trimmed,butterworthSettings[0],butterworthSettings[1],butterworthSettings[2]);
+
+    delete gCopy;
+    delete gRmTx;
+    delete gRmCW;
+    delete trimmed;
+
+    return filtered;
+    
+}
+
+
+TGraph * RUtil::retcr::generateSaltedEventWaveform(TGraph *inG, TGraph *maresG, double power, double tx_freq, vector<double> knockFreqs,UInt_t holdoff, int ant, double butterworthSettings[3]){
+    auto gCopy = (TGraph*)inG->Clone();
+    auto gRmTx = RUtil::retcr::removeFreqsNew(gCopy, tx_freq, power);
+    auto gRmCW = RUtil::retcr::removeFreqsNew(gRmTx, knockFreqs);
+    auto trimmed = RUtil::retcr::trimForRecord(gRmCW, holdoff, ant);
+    auto dt = trimmed->GetX()[10] - trimmed->GetX()[9];
+    auto startInd = (int)(maresG->GetX()[0]/dt);
+    for(int j =0;j< maresG->GetN();j++){
+        trimmed->SetPointY(startInd+j, trimmed->GetY()[startInd+j]+maresG->GetY()[j]);
+    }
+    auto filtered = RUtil::retcr::butterworthBandPass(trimmed,butterworthSettings[0],butterworthSettings[1],butterworthSettings[2]);
+
+
+
+    delete gCopy;
+    delete gRmTx;
+    delete gRmCW;
+    delete trimmed;
+
+    return filtered;
+    
+}
+
+vector<TGraph*> RUtil::retcr::makeSpectraPlots(Double_t avgFreqsT1[5][32768]){
+    vector<TGraph*> outg;
+    double df = 4.5e-5; // df for the PSD
+    for(int i =0;i<5;i++){
+        TGraph *h = new TGraph();
+        for(int j=1;j<32768;j++){
+            //if(j*df > .6){break;}
+            h->SetPoint(j, j*df, avgFreqsT1[i][j]);
+        }
+        outg.push_back(h);
+    }
+    return outg;
+}
+
+vector<vector<double>> RUtil::retcr::grabPeaksToRemove(vector<TGraph*> avgSpectra, double peakOverBackgroundCut){
+
+    vector<vector<double>> freqsToRemove;
+    auto df = 4.5e-5;
+
+
+
+    for(int ant =0;ant<5;ant++){
+        vector<double> temp;
+        TH1D *pp = new TH1D("","",avgSpectra[ant]->GetN(), 0,avgSpectra[ant]->GetX()[avgSpectra[ant]->GetN()-1]);
+        for(int i =0;i<avgSpectra[ant]->GetN();i++){
+            pp->Fill(avgSpectra[ant]->GetX()[i],avgSpectra[ant]->GetY()[i]);
+        }
+        
+        TSpectrum* s = new TSpectrum();
+        // sigma = expected peak width in bins, threshold = minimum peak height fraction
+        Int_t nfound = s->Search(pp, 1.0, "", 0.02);
+        Double_t* xpeaks = s->GetPositionX();
+        Double_t* ypeaks = s->GetPositionY();
+        TH1 *hb = s->Background(pp,10,"same");
+
+        for (Int_t i = 0; i < nfound; i++) {
+          //printf("Peak %d: x = %g, y = %g\n", i, xpeaks[i], ypeaks[i]);
+           auto peakBin = hb->FindBin(xpeaks[i]);
+            if ((ypeaks[i]/hb->GetBinContent(peakBin)) < peakOverBackgroundCut){continue;}
+            int ind = int(xpeaks[i]/df);
+            temp.push_back(avgSpectra[0]->GetX()[ind]);
+        }
+        delete s;
+        delete hb;
+        freqsToRemove.push_back(temp);
+    }
+    return freqsToRemove;
 }
 
 

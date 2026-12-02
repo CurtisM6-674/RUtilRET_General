@@ -38,6 +38,7 @@ charge: nC
 #include "TSystemDirectory.h"
 #include "TList.h"
 #include "TBox.h"
+#include "TSpectrum.h"
 
 //#include "cnpy.h"
 #include "TSystemFile.h"
@@ -862,7 +863,7 @@ the SVD namespace, which has useful utilities for SVD filtration methods
 
     void getStationsInTrigger(unsigned int n, UInt_t stationsInTrigger[6], UInt_t panelsInTrigger[10]);
 
-    void makeFixedArrays(double l0_dt[12], Int_t panel_medium_gain[12], double l0Fix[10], int chargeFix[10]);
+    void makeFixedArrays(double l0_dt[12], Int_t panel_medium_gain[12], double l0Fix[10], int chargeFix[10],UInt_t panelsInTrigger[10]);
     void checkCausality(double l0Fix[10], UInt_t panelsInTrigger[10],int aCausal[10]);
     double maxTheta(int aCausal[10], double l0Fix[10]);
 
@@ -879,7 +880,7 @@ the SVD namespace, which has useful utilities for SVD filtration methods
     TGraph * butterworthHighPass(const TGraph* gIn, double fc, int order);
     TGraph * butterworthBandPass(TGraph *ingr, double low, double high, int order);
 
-    vector<TGraph*> makeGraphs(Double_t t_d[16384],Double_t allDat[5][16384], Double_t trigger_point_ns, Double_t read_point_ns, Double_t fs);
+    vector<TGraph*> makeGraphs(Double_t t_d[16384],Double_t allDat[5][16384], Double_t trigger_point_ns, Double_t read_point_ns, Double_t fs, double gainVal,UInt_t voltFlag=1);
     TGraph * crossCorrelateWindowed(TGraph * gr1, TGraph * gr2, TGraph *grWindow, double max_delay, double t_low, double t_high);
     TGraph * removeFreqs(TGraph *ingr,double tx_freq, double TxOn = 1, int ref=0);
     TGraph * removeFreqsNew(TGraph *ingr,double tx_freq, double TxOn);
@@ -898,7 +899,7 @@ double findPlaneIntersectionTime(const Vec3& point, const Vec3& planePos0, const
 
 
     double planeIntersectionTime(TVector3 checkPoint, TVector3 firstPanelPos , double theta, double phi, double firstPanelTime);
-    void getCoreSignalToRx(TVector3 checkPoint, TVector3 firstPanelPos , double theta, double phi, double coreSignalToRx[4], double firstPanelTime);
+    void getCoreSignalToRx(TVector3 checkPoint, TVector3 firstPanelPos , double theta, double phi, double coreSignalToRx[5], double firstPanelTime);
     double getFirstPanelTime(double l0Fix[10], int aCausal[10], double triggerTime);
     TVector3 getFirstPanelTVector3(double l0Fix[10], int aCausal[10]);
     double getAirEmissionArrivalTime(int antenna, double theta, double phi, TVector3 firstPanelVec, double firstPanelTime);
@@ -922,11 +923,26 @@ double findPlaneIntersectionTime(const Vec3& point, const Vec3& planePos0, const
 
     void getPanelEmissionTimes(double l0Fix[10] , double indRef, int aCausal[10], double panelEmissionTimes[5][10], double triggerTime);
 
-    void dtToPoint(TVector3 intPoint, double indRef, double dtArr[5], int pairs[10][2]);
+    void dtToPoint(TVector3 intPoint, double indRef, double dtArr[10], int pairs[10][2]);
 
 
+    TGraph * scrapeSpectrogramBins(TH2D * s, double freqLow, double freqHigh);
+    TGraph * makeScrapeSum(vector<TGraph*> fullWf, int normFlag);
+    TGraph * makeTemplate(TGraph *sumG);
 
+    TGraph * makeCohSumNoOverlapCond(TVector3 intPoint,vector<vector<double>> xx,vector<vector<double>> yy, int includeCh2 , int powerFlag );
+    vector<TGraph*> makeSpectraPlots(Double_t avgFreqsT1[5][8902]);
+
+    TGraph *removeFreqsNew(TGraph *ingr,vector<double> freqs);
+    vector<vector<double>> fillKnockFreqVector(vector<TGraph*> pps, double nTimesMean);
+
+    TGraph * generateEventWaveform(TGraph *inG, double power, double tx_freq, vector<double> knockFreqs,UInt_t holdoff, int ant ,double butterworthSettings[3]);
+    TGraph * generateSaltedEventWaveform(TGraph *inG, TGraph *maresG, double power, double tx_freq, vector<double> knockFreqs,UInt_t holdoff, int ant, double butterworthSettings[3]);
+    vector<TGraph*> makeSpectraPlots(Double_t avgFreqsT1[5][32768]);
+    vector<vector<double>> grabPeaksToRemove(vector<TGraph*> avgSpectra, double peakOverBackgroundCut =2.0);
   }
+
 
 }
 #endif
+
