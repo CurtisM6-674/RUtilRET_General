@@ -956,7 +956,9 @@ double findPlaneIntersectionTime(const Vec3& point, const Vec3& planePos0, const
     //Splits the buildBasis into two parts so you can grab the singular values
     TDecompSVD buildBasis_part1(TMatrixD m, int num);
     TMatrixD buildBasis_part2(TDecompSVD svd, TMatrixD m, int num);
-    
+    //Get's max x value from max bin in spectrogram
+    double getTH2DMaxX(const TH2D* h);
+    TGraph* trimAroundTime(TGraph* gr, double time, double width);
     //End of Curtis Namespace
   }
 

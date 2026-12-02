@@ -6886,7 +6886,7 @@ vector<TGraph*> RUtil::curtis::simpleSVDSubtract(vector<vector<TGraph*>> svd_mod
   vector<TGraph*> outgrs;
 
   for(int idx=0; idx<sig.size(); idx++){
-    cout << "Sig size " << sig.size() << " svd mode num: " << svd_mode[idx].size() << endl;
+    //cout << "Sig size " << sig.size() << " svd mode num: " << svd_mode[idx].size() << endl;
     auto gr = simpleSVDSubtract(svd_mode[idx], sig[idx]);
     outgrs.push_back(gr);
 
@@ -6944,4 +6944,40 @@ TMatrixD RUtil::curtis::buildBasis_part2(TDecompSVD svd, TMatrixD m, int num){
     }
   }
   return rows>cols?M.T():M;
+}
+
+
+double RUtil::curtis::getTH2DMaxX(const TH2D* h){
+    if (!h) return std::numeric_limits<double>::quiet_NaN();
+
+    int bx, by, bz;
+    h->GetBinXYZ(h->GetMaximumBin(), bx, by, bz);
+    return h->GetXaxis()->GetBinCenter(bx);
+}
+
+
+TGraph* RUtil::curtis::trimAroundTime(TGraph* gr, double time, double width){
+  int N = gr->GetN();
+  int max_time = gr->GetX()[N-1];
+  auto outgr = new TGraph();
+  if (time > max_time-width){
+    cerr << "Too close to the edge" << endl;
+    return outgr;
+  }
+  double start_time = time-width;
+  double end_time = time+width;
+  int start_idx = 0;
+  bool time_not_set = true;
+  for (int k = 0; k<N;k++){
+    double xi0, yi0, t0;
+    gr->GetPoint(k, xi0, yi0);
+    if(xi0>=start_time and xi0<= end_time){
+      if(xi0>=start_time and time_not_set){
+	start_idx = k;
+	time_not_set = false;
+      }
+      outgr->SetPoint(k-start_idx, xi0-start_time, yi0);
+    }
+  }
+  return outgr;
 }
