@@ -6757,4 +6757,20 @@ vector<vector<double>> RUtil::retcr::grabPeaksToRemove(vector<TGraph*> avgSpectr
     return freqsToRemove;
 }
 
+TGraph * RUtil::retcr::generateEventWaveformFullTime(TGraph *inG, double power, double tx_freq, vector<double> knockFreqs,UInt_t holdoff, int ant,double butterworthSettings[3]){
+    auto gCopy = (TGraph*)inG->Clone();
+    auto gRmTx = RUtil::retcr::removeFreqsNew(gCopy, tx_freq, power);
+    auto gRmCW = RUtil::retcr::removeFreqsNew(gRmTx, knockFreqs);
+   //auto trimmed = RUtil::retcr::trimForRecord(gRmCW, holdoff, ant);
+    auto filtered = RUtil::retcr::butterworthBandPass(gRmCW,butterworthSettings[0],butterworthSettings[1],butterworthSettings[2]);
+
+    delete gCopy;
+    delete gRmTx;
+    delete gRmCW;
+    //delete trimmed;
+
+    return filtered;
+    
+}
+
 

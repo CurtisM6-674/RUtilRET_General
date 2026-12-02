@@ -940,7 +940,11 @@ double findPlaneIntersectionTime(const Vec3& point, const Vec3& planePos0, const
     TGraph * generateSaltedEventWaveform(TGraph *inG, TGraph *maresG, double power, double tx_freq, vector<double> knockFreqs,UInt_t holdoff, int ant, double butterworthSettings[3]);
     vector<TGraph*> makeSpectraPlots(Double_t avgFreqsT1[5][32768]);
     vector<vector<double>> grabPeaksToRemove(vector<TGraph*> avgSpectra, double peakOverBackgroundCut =2.0);
-  }
+    TGraph * generateEventWaveformFullTime(TGraph *inG, double power, double tx_freq, vector<double> knockFreqs,UInt_t holdoff, int ant,double butterworthSettings[3]);
+
+
+
+  }//end retcr
 
 
 }
