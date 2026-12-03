@@ -954,6 +954,7 @@ double findPlaneIntersectionTime(const Vec3& point, const Vec3& planePos0, const
     vector<TGraph*> getGraphs(ArrayType dat_0, ArrayType dat_1, ArrayType dat_3, Double_t fs);
     vector<TGraph*> getGraphsRoll(Double_t t_d[16384], Double_t allDat[5][16384], Double_t trigger_point_ns, Double_t read_point_ns, Double_t fs);
     TGraph* Convert2Mag_dB(TGraph2D* g2d);
+    //Does a division actually, this is a bad name
     TGraph2D* subtractTGraph2D(TGraph2D* gr1 ,TGraph2D* gr2);
     TGraph2D* addTGraph2D(TGraph2D* gr1, TGraph2D* gr2);
     TGraph* averageTGraphs(vector<TGraph*> graphs);
@@ -977,7 +978,13 @@ double findPlaneIntersectionTime(const Vec3& point, const Vec3& planePos0, const
     TMatrixD buildBasis_part2(TDecompSVD svd, TMatrixD m, int num);
     //Get's max x value from max bin in spectrogram
     double getTH2DMaxX(const TH2D* h);
+    //Trims a graph of around time, with length
     TGraph* trimAroundTime(TGraph* gr, double time, double width);
+    //Simple plotting feature
+    TCanvas* simplePlot(vector<TGraph*> grs, TString title, string* labels);
+    TCanvas* simplePlot(vector<TGraph*> grs, TString title);
+    //Does a simple subtraction of the two graphs
+    TGraph* subtractTGraph(TGraph* gr1 ,TGraph* gr2);
     //End of Curtis Namespace
   }
 

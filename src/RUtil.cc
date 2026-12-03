@@ -5390,13 +5390,18 @@ TGraph* RUtil::retcr::butterworthHighPass(const TGraph* gIn, double fc, int orde
 }
 
 TGraph *RUtil::retcr::butterworthBandPass( TGraph *ingr, double low, double high, int order){
-
+  if( order ==0){
+    cout << "Butterpass order was 0" << endl;
+    return ingr;
+  }
+  else{
     TGraph *lp = RUtil::retcr::butterworthLowPass(ingr, high, order);
     TGraph *hp = RUtil::retcr::butterworthHighPass(lp, low, order);
 
     delete lp;
 
     return hp;
+  }
 }
 
 
@@ -7306,5 +7311,72 @@ TGraph* RUtil::curtis::trimAroundTime(TGraph* gr, double time, double width){
       outgr->SetPoint(k-start_idx, xi0-start_time, yi0);
     }
   }
+  return outgr;
+}
+
+TCanvas* RUtil::curtis::simplePlot(vector<TGraph*> grs, TString title, string* labels){
+
+  auto c1 = new TCanvas();
+  gPad->SetLeftMargin(0.12);
+  auto mg = new TMultiGraph();
+  auto leg = new TLegend(0.75, 0.75, 0.9, 0.9);
+  //auto title = TString::Format("Deconvolved TX %i RX %i;Time[ns];Amplitude[normalized]",j, RX_num);
+  int cs[6] = {3,4,6,7,8,9};
+  int N = grs.size();
+  for(int i = 0; i<N; i++){
+    grs[i]->SetLineWidth(2);
+    if(i==0) grs[i]->SetLineWidth(3);
+    grs[i]->SetLineColor(cs[i]);
+    mg->Add(grs[i]);
+    leg->AddEntry(grs[i], labels[i].c_str());
+    //cout << "label: " << labels[i] << endl;
+  }
+  mg->SetTitle(title);
+  mg->Draw("AL");
+  leg->Draw();
+  c1->Modified();
+  c1->Update();
+  return c1;
+}
+
+TCanvas* RUtil::curtis::simplePlot(vector<TGraph*> grs, TString title){
+
+  auto c1 = new TCanvas();
+  gPad->SetLeftMargin(0.12);
+  auto mg = new TMultiGraph();
+  //auto title = TString::Format("Deconvolved TX %i RX %i;Time[ns];Amplitude[normalized]",j, RX_num);
+  int cs[6] = {3,4,6,7,8,9};
+  int N = grs.size();
+  for(int i = 0; i<N; i++){
+    grs[i]->SetLineWidth(2);
+    if(i==0) grs[i]->SetLineWidth(3);
+    grs[i]->SetLineColor(cs[i]);
+    mg->Add(grs[i]);
+    //cout << "label: " << labels[i] << endl;
+  }
+  mg->SetTitle(title);
+  mg->Draw("AL");
+  c1->Modified();
+  c1->Update();
+  return c1;
+}
+
+
+TGraph* RUtil::curtis::subtractTGraph(TGraph* gr1 ,TGraph* gr2){
+  //Requires them to be the same size
+  int N = gr1->GetN();
+  int N2 = gr2->GetN();
+  if (N!= N2) cout << "Warning Not the same length" << endl;
+  auto outgr = new TGraph();
+  //cout << "Made it here Len " << N << " adn "  << N2 <<endl;
+  
+  for(int i=0; i<N; i++){
+    double xi1, yi1, xi2, yi2, yi3;
+    gr1->GetPoint(i, xi1, yi1);
+    gr2->GetPoint(i, xi2, yi2);
+    yi3 = yi1-yi2;
+    outgr->SetPoint(i, xi1, yi3);
+  }
+  
   return outgr;
 }
