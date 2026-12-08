@@ -965,6 +965,8 @@ double findPlaneIntersectionTime(const Vec3& point, const Vec3& planePos0, const
     void writeGraphToTxt(TGraph2D* graph,string str);
     //Plots a graph and its spectrogram
     TCanvas* plotTGraphAndSpectrogram(TGraph* gr, TString title);
+    //Plots a graph and its psd
+    TCanvas* plotTGraphAndPSD(TGraph* gr, TString title);
     //Plots a graph before and after with spectrograms of both
     TCanvas* plotBeforeAndAfterSpectrogram(TGraph* orig, TGraph* sub, TString title0);
     //Subtracts CW noise from a single gr
@@ -985,6 +987,14 @@ double findPlaneIntersectionTime(const Vec3& point, const Vec3& planePos0, const
     TCanvas* simplePlot(vector<TGraph*> grs, TString title);
     //Does a simple subtraction of the two graphs
     TGraph* subtractTGraph(TGraph* gr1 ,TGraph* gr2);
+    //Takes the outer product of a graph with itself
+    vector<TGraph*> outer(TGraph* ingr);
+    //Adding two TMatrixD's together
+    TMatrixD addEventMatrix(TMatrixD M1, TMatrixD M2);
+    //Gets the corresponding slice from the SVD
+    TGraph* getVhSlice(TDecompSVD B, int i, double dt);
+    //Copy of Dylans script, but without the butterworth
+    TGraph * generateEventWaveform(TGraph *inG, double power, double tx_freq, vector<double> knockFreqs,UInt_t holdoff, int ant);
     //End of Curtis Namespace
   }
 

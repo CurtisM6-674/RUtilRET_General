@@ -1,3 +1,4 @@
+
 /*
 copyright s. prohira and the T576 collaboration 2018
 released under the GNU General Public License version 3
@@ -5390,7 +5391,7 @@ TGraph* RUtil::retcr::butterworthHighPass(const TGraph* gIn, double fc, int orde
 }
 
 TGraph *RUtil::retcr::butterworthBandPass( TGraph *ingr, double low, double high, int order){
-  if( order ==0){
+  if(order==0){
     cout << "Butterpass order was 0" << endl;
     return ingr;
   }
@@ -7074,8 +7075,45 @@ TCanvas* RUtil::curtis::plotTGraphAndSpectrogram(TGraph* gr, TString title){
   specgram_orig->GetYaxis()->SetLabelSize(0.063);
   specgram_orig->Draw("COLZ");
   return c1;
-  delete specgram_orig;
-  specgram_orig = NULL;
+
+}
+TCanvas* RUtil::curtis::plotTGraphAndPSD(TGraph* gr, TString title){
+
+  auto c1 = new TCanvas("c1", "Specgrams", 1400, 900);
+  
+  c1->Divide(1,2);
+  c1->cd(1);
+  
+  gr->GetYaxis()->SetTitleOffset(0.6);
+  gr->GetXaxis()->SetTitleSize(0.06);   // title larger
+  gr->GetYaxis()->SetTitleSize(0.06);
+  gr->GetXaxis()->SetLabelSize(0.063);   // label smaller
+  gr->GetYaxis()->SetLabelSize(0.063);
+  vector<TGraph*> subgr_plot ={gr};
+  gr->SetLineColor(3);
+  gr->SetLineWidth(1);
+  gr->SetTitle(title);
+  double xmax = gr->GetX()[gr->GetN() - 1];
+  //leg->Draw();
+  gr->GetXaxis()->SetLimits(gr->GetX()[0], xmax);
+  gPad->SetLeftMargin(0.08);
+  gPad->SetRightMargin(0.03);
+  gPad->SetBottomMargin(0.13);
+  gr->Draw("AL");
+    
+  c1->cd(2);
+  auto psd_orig = RUtil::FFT::psd(gr, 1, 0.3);
+  gPad->SetLeftMargin(0.08);
+  gPad->SetRightMargin(0.09);
+  gPad->SetBottomMargin(0.13);
+  
+  psd_orig->GetYaxis()->SetTitleOffset(0.6);
+  psd_orig->GetXaxis()->SetTitleSize(0.06);   // title larger
+  psd_orig->GetYaxis()->SetTitleSize(0.06);
+  psd_orig->GetXaxis()->SetLabelSize(0.063);   // label smaller
+  psd_orig->GetYaxis()->SetLabelSize(0.063);
+  psd_orig->Draw("COLZ");
+  return c1;
 
 }
 TCanvas* RUtil::curtis::plotBeforeAndAfterSpectrogram(TGraph* orig, TGraph* sub, TString title0){
@@ -7379,4 +7417,61 @@ TGraph* RUtil::curtis::subtractTGraph(TGraph* gr1 ,TGraph* gr2){
   }
   
   return outgr;
+}
+
+
+vector<TGraph*> RUtil::curtis::outer(TGraph* ingr){
+  auto y = ingr->GetY();
+  auto x = ingr->GetX();
+  vector<TGraph*> outgr_vec;
+  int N = ingr->GetN();
+  for(int i =0; i<N; i++){
+    auto gr = new TGraph();
+    for(int j=0; j<N; j++){
+      gr->SetPoint(j,x[i], y[i]*y[j]);
+    }
+    outgr_vec.push_back(gr);
+  }
+  return outgr_vec;
+}
+
+
+TMatrixD RUtil::curtis::addEventMatrix(TMatrixD M1, TMatrixD M2){
+  int x=M1.GetNrows();
+  int y=M1.GetNcols();
+  int x1 = M2.GetNrows();
+  int y1 = M2.GetNcols();
+  TMatrixD M_out(x,y);
+  if (x!=x1 or y!= y1) cerr << "WARNING M MATRIXES NOT THE SAME LENGTH "<< endl; 
+  for(int i=0;i<x;i++){
+    for(int j=0;j<y;j++){
+    M_out[i][j]=M1[i][j]+M2[i][j];
+    }
+  }
+  return M_out;
+}
+
+
+TGraph* RUtil::curtis::getVhSlice(TDecompSVD B, int i, double dt){
+  auto V = B.GetV();
+  V = V.T();
+  int N = V.GetNcols();
+  auto outGr = new TGraph();
+  for (int j=0; j<N;j++){
+    outGr->SetPoint(j, j*dt, V[i][j]);
+  }
+  return outGr;
+}
+TGraph * RUtil::curtis::generateEventWaveform(TGraph *inG, double power, double tx_freq, vector<double> knockFreqs,UInt_t holdoff, int ant){
+    auto gCopy = (TGraph*)inG->Clone();
+    auto gRmTx = RUtil::retcr::removeFreqsNew(gCopy, tx_freq, power);
+    auto gRmCW = RUtil::retcr::removeFreqsNew(gRmTx, knockFreqs);
+    auto trimmed = RUtil::retcr::trimForRecord(gRmCW, holdoff, ant);
+
+    delete gCopy;
+    delete gRmTx;
+    delete gRmCW;
+
+    return trimmed;
+    
 }
