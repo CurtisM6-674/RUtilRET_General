@@ -7112,7 +7112,8 @@ TCanvas* RUtil::curtis::plotTGraphAndPSD(TGraph* gr, TString title){
   psd_orig->GetYaxis()->SetTitleSize(0.06);
   psd_orig->GetXaxis()->SetLabelSize(0.063);   // label smaller
   psd_orig->GetYaxis()->SetLabelSize(0.063);
-  psd_orig->Draw("COLZ");
+  psd_orig->GetXaxis()->SetTitle("Freq [GHz]");
+  psd_orig->GetYaxis()->SetTitle("Amplitude [dBm/Hz]");
   return c1;
 
 }
